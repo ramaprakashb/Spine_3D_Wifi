@@ -1,0 +1,336 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>SpineGuard 3D - Posture &amp; Vibration Control (BGK-RA6E2)</title>
+
+  <link rel="icon" type="image/png" href="assets/images/favicon.ico">
+
+  <!-- Local Third-Party Libraries (100% Offline Compatible) -->
+  <link rel="stylesheet" href="assets/libs/bootstrap/css/bootstrap.min.css">
+  <link rel="stylesheet" href="assets/libs/bootstrap-icons/bootstrap-icons.css">
+  <link rel="stylesheet" href="assets/libs/apexcharts/apexcharts.css">
+  <link rel="stylesheet" href="assets/css/main.css">
+  <style>
+    .spine-viewport {
+      position: relative;
+      width: 100%;
+      height: 430px;
+      border-radius: 12px;
+      overflow: hidden;
+      background: #041C12;
+      cursor: grab;
+    }
+    .spine-viewport:active { cursor: grabbing; }
+    .spine-hud {
+      position: absolute;
+      top: 12px;
+      left: 14px;
+      z-index: 5;
+      display: flex;
+      gap: 6px;
+      flex-wrap: wrap;
+    }
+    .spine-hud-btn {
+      background: rgba(7, 47, 31, 0.85);
+      color: #E2F8C5;
+      border: 1px solid rgba(180, 241, 5, 0.35);
+      border-radius: 8px;
+      padding: 4px 10px;
+      font-size: 12px;
+      font-weight: 600;
+    }
+    .spine-hud-btn:hover { background: #B4F105; color: #072F1F; }
+    .slouch-danger {
+      background: linear-gradient(135deg, #7F1D1D 0%, #450A0A 100%) !important;
+      border-color: #EF4444 !important;
+    }
+    .slouch-danger .alert-green-badge { background: #EF4444 !important; color: #fff !important; }
+    .sensor-dot {
+      display: inline-block;
+      width: 9px;
+      height: 9px;
+      border-radius: 50%;
+      margin-right: 6px;
+    }
+    .dot-ok { background: #B4F105; box-shadow: 0 0 6px #B4F105; }
+    .dot-sim { background: #F59E0B; box-shadow: 0 0 6px #F59E0B; }
+  </style>
+</head>
+
+<body>
+
+  <!-- Sidebar -->
+  <div class="sidebar-wrapper" id="sidebar">
+    <a href="index.html" class="sidebar-brand">
+      <i class="bi bi-activity"></i>
+      <span>SpineGuard 3D</span>
+    </a>
+
+    <div class="flex-grow-1 overflow-y-auto">
+      <div class="sidebar-menu-section">
+        <div class="sidebar-menu-title">Posture System</div>
+        <ul class="sidebar-menu-list">
+          <li class="sidebar-menu-item">
+            <a href="index.html" class="sidebar-menu-link active">
+              <i class="bi bi-box"></i>
+              <span>3D Spine Monitor</span>
+            </a>
+          </li>
+          <li class="sidebar-menu-item">
+            <a href="#section-sensors" class="sidebar-menu-link">
+              <i class="bi bi-cpu"></i>
+              <span>3x MPU-6050 Nodes</span>
+            </a>
+          </li>
+          <li class="sidebar-menu-item">
+            <a href="#section-trends" class="sidebar-menu-link">
+              <i class="bi bi-graph-up"></i>
+              <span>Posture Trends</span>
+            </a>
+          </li>
+        </ul>
+      </div>
+
+      <div class="sidebar-menu-section">
+        <div class="sidebar-menu-title">Hardware Link</div>
+        <ul class="sidebar-menu-list">
+          <li class="sidebar-menu-item">
+            <a href="#" class="sidebar-menu-link" id="sidebar-btn-cal">
+              <i class="bi bi-bullseye"></i>
+              <span>Calibrate Upright</span>
+            </a>
+          </li>
+          <li class="sidebar-menu-item">
+            <a href="#" class="sidebar-menu-link" id="sidebar-btn-vib">
+              <i class="bi bi-vibrate"></i>
+              <span>Pulse Vibrator (P104)</span>
+            </a>
+          </li>
+        </ul>
+      </div>
+    </div>
+
+    <div class="sidebar-profile">
+      <img src="assets/images/avatar.png" alt="Device" class="sidebar-profile-img">
+      <div class="sidebar-profile-info">
+        <div class="sidebar-profile-name">BGK-RA6E2</div>
+        <div class="sidebar-profile-email" id="sidebar-ip-label">192.168.137.202:5000</div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Main Content -->
+  <div class="main-wrapper">
+    <header class="navbar-custom">
+      <div class="navbar-left">
+        <button class="btn-desktop-toggle d-none d-xl-flex align-items-center justify-content-center me-3"
+          id="desktop-sidebar-toggle" aria-label="Minimize Sidebar">
+          <i class="bi bi-chevron-bar-left"></i>
+        </button>
+        <button class="sidebar-toggle-btn me-2" id="sidebar-toggle" aria-label="Toggle Navigation">
+          <i class="bi bi-list"></i>
+        </button>
+        <span class="badge bg-success-subtle text-success border border-success-subtle px-3 py-2" id="nav-wifi-badge">
+          <i class="bi bi-wifi me-1"></i> Wi-Fi: SAUL GOODMAN
+        </span>
+      </div>
+
+      <div class="navbar-actions">
+        <button class="btn btn-sm btn-outline-dark me-2" id="btn-calibrate">
+          <i class="bi bi-bullseye me-1"></i> Calibrate Upright
+        </button>
+        <button class="btn btn-sm btn-dark" id="btn-pulse-top">
+          <i class="bi bi-vibrate me-1"></i> Test Vibrator (Enter)
+        </button>
+      </div>
+    </header>
+
+    <div class="page-header">
+      <div>
+        <h1 class="page-title">3D Spine Posture &amp; Slouch Alert</h1>
+        <p class="page-subtitle">Real-time 3-MPU spine reconstruction with automatic Wi-Fi vibrator actuation on BGK-RA6E2 (P104).</p>
+      </div>
+      <div class="d-flex align-items-center gap-2">
+        <span class="badge text-bg-light border px-3 py-2" id="header-port-badge">TCP 192.168.137.202:5000</span>
+      </div>
+    </div>
+
+    <!-- Top Stat Cards -->
+    <div class="row g-4 mb-4">
+      <!-- Card 1: Slouch Alert Banner -->
+      <div class="col-md-4">
+        <div class="card alert-green-card" id="alert-banner-card">
+          <div class="position-relative z-index-2">
+            <span class="alert-green-badge" id="alert-badge-text">Posture OK</span>
+            <div class="alert-green-date" id="alert-sub-text">Threshold: 15°</div>
+            <div class="alert-green-text" id="alert-main-text">Spine alignment is within safe ergonomic range</div>
+          </div>
+          <a href="#" class="alert-green-link z-index-2" id="btn-banner-vibrate">
+            <span>Actuate Vibrator Now</span>
+            <i class="bi bi-arrow-right"></i>
+          </a>
+          <svg class="alert-green-bg-shape" viewBox="0 0 100 100" fill="none">
+            <g transform="translate(50,50)">
+              <rect x="-6" y="-45" width="12" height="90" rx="6" ry="6" fill="#B4F105" />
+              <rect x="-6" y="-45" width="12" height="90" rx="6" ry="6" fill="#B4F105" transform="rotate(60)" />
+              <rect x="-6" y="-45" width="12" height="90" rx="6" ry="6" fill="#B4F105" transform="rotate(120)" />
+            </g>
+          </svg>
+        </div>
+      </div>
+
+      <!-- Card 2: Slouch Angle -->
+      <div class="col-md-4">
+        <div class="card card-stat d-flex flex-column justify-content-between h-100">
+          <div>
+            <div class="card-header">
+              <span class="stat-label">Max Spine Slouch Angle</span>
+              <i class="bi bi-person-standing text-muted"></i>
+            </div>
+            <div class="stat-value" id="stat-slouch-deg">4.0°</div>
+            <div class="trend-badge trend-up" id="stat-slouch-badge">
+              <i class="bi bi-check-circle"></i>
+              <span>Optimal Upright Alignment</span>
+            </div>
+          </div>
+          <div class="mt-3">
+            <label class="form-label small text-muted mb-1">Slouch Alert Threshold: <strong id="thresh-val">15°</strong></label>
+            <input type="range" class="form-range" min="5" max="35" value="15" id="thresh-slider">
+          </div>
+        </div>
+      </div>
+
+      <!-- Card 3: Vibrator Actuator Control -->
+      <div class="col-md-4">
+        <div class="card card-stat d-flex flex-column justify-content-between h-100">
+          <div>
+            <div class="card-header">
+              <span class="stat-label">Vibrator Actuator (Pin P104)</span>
+              <span class="badge bg-secondary" id="vib-state-badge">IDLE</span>
+            </div>
+            <div class="stat-value fs-4 mt-1" id="vib-link-status">Wi-Fi Ready</div>
+            <p class="small text-muted mb-2">Triggers automatically when slouch &ge; threshold, or manually over Wi-Fi.</p>
+          </div>
+          <div class="d-flex gap-2">
+            <button class="btn btn-dark btn-sm flex-fill" id="btn-vib-pulse">
+              <i class="bi bi-vibrate me-1"></i> Pulse
+            </button>
+            <button class="btn btn-outline-danger btn-sm" id="btn-vib-on">ON</button>
+            <button class="btn btn-outline-secondary btn-sm" id="btn-vib-off">OFF</button>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Main 3D Spine Engine + Sensor Nodes -->
+    <div class="row g-4 mb-4">
+      <div class="col-lg-8">
+        <div class="card h-100">
+          <div class="card-header d-flex justify-content-between align-items-center">
+            <div>
+              <h5 class="card-title mb-0">3D Articulated Spine Engine</h5>
+              <small class="text-muted">Drag to orbit &bull; Scroll to zoom &bull; Color-coded by slouch severity</small>
+            </div>
+            <div class="form-check form-switch">
+              <input class="form-check-input" type="checkbox" id="sim-mode-toggle" checked>
+              <label class="form-check-label small fw-semibold" for="sim-mode-toggle">Interactive Slouch Test</label>
+            </div>
+          </div>
+          <div class="card-body">
+            <div class="spine-viewport">
+              <div class="spine-hud">
+                <button class="spine-hud-btn" onclick="spine3d.setView('3d')">3D View</button>
+                <button class="spine-hud-btn" onclick="spine3d.setView('side')">Side (Sagittal)</button>
+                <button class="spine-hud-btn" onclick="spine3d.setView('front')">Front (Coronal)</button>
+              </div>
+              <canvas id="spine-3d-canvas" style="width: 100%; height: 100%; display: block;"></canvas>
+            </div>
+
+            <!-- Interactive Slouch Test Sliders -->
+            <div class="row g-3 mt-2" id="sim-sliders-row">
+              <div class="col-md-4">
+                <label class="form-label small mb-0">MPU1 Cervical: <strong id="lbl-mpu1">4°</strong></label>
+                <input type="range" class="form-range" min="-35" max="45" value="4" id="sim-mpu1">
+              </div>
+              <div class="col-md-4">
+                <label class="form-label small mb-0">MPU2 Thoracic: <strong id="lbl-mpu2">6°</strong></label>
+                <input type="range" class="form-range" min="-35" max="45" value="6" id="sim-mpu2">
+              </div>
+              <div class="col-md-4">
+                <label class="form-label small mb-0">MPU3 Lumbar: <strong id="lbl-mpu3">3°</strong></label>
+                <input type="range" class="form-range" min="-35" max="45" value="3" id="sim-mpu3">
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Right Column: 3-MPU Telemetry & Pinout -->
+      <div class="col-lg-4" id="section-sensors">
+        <div class="card h-100">
+          <div class="card-header">
+            <h5 class="card-title mb-0">3x MPU-6050 &amp; Hardware Map</h5>
+          </div>
+          <div class="card-body d-flex flex-column justify-content-between">
+            <div class="table-responsive">
+              <table class="table table-sm align-middle mb-3">
+                <thead>
+                  <tr>
+                    <th>Node</th>
+                    <th>AD0 Pin</th>
+                    <th>Pitch</th>
+                    <th>Status</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  <tr>
+                    <td><strong>MPU1</strong> Cervical</td>
+                    <td><code>D2 (P105)</code></td>
+                    <td id="tbl-mpu1-pitch">4.0°</td>
+                    <td id="tbl-mpu1-st"><span class="sensor-dot dot-sim"></span>Sim</td>
+                  </tr>
+                  <tr>
+                    <td><strong>MPU2</strong> Thoracic</td>
+                    <td><code>D3 (P408)</code></td>
+                    <td id="tbl-mpu2-pitch">6.0°</td>
+                    <td id="tbl-mpu2-st"><span class="sensor-dot dot-sim"></span>Sim</td>
+                  </tr>
+                  <tr>
+                    <td><strong>MPU3</strong> Lumbar</td>
+                    <td><code>D4 (P500)</code></td>
+                    <td id="tbl-mpu3-pitch">3.0°</td>
+                    <td id="tbl-mpu3-st"><span class="sensor-dot dot-sim"></span>Sim</td>
+                  </tr>
+                </tbody>
+              </table>
+            </div>
+
+            <div class="p-3 rounded-3 bg-light border small">
+              <div class="fw-bold mb-1"><i class="bi bi-diagram-3 me-1"></i> BGK-RA6E2 Wiring</div>
+              <div>&bull; <strong>I2C Bus:</strong> SCL=<code>D15 (P100)</code>, SDA=<code>D14 (P101)</code></div>
+              <div>&bull; <strong>Vibrator Motor:</strong> <code>P104</code> (Active High)</div>
+              <div>&bull; <strong>Wi-Fi PMOD:</strong> <code>PMOD1 (SCI9)</code></div>
+            </div>
+
+            <div class="mt-3" id="section-trends">
+              <div class="small fw-semibold text-muted mb-1">Live Spine Angle History</div>
+              <div id="posture-trend-chart"></div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+  </div>
+
+  <!-- Local JS Libraries -->
+  <script src="assets/libs/bootstrap/js/bootstrap.bundle.min.js"></script>
+  <script src="assets/libs/apexcharts/apexcharts.min.js"></script>
+  <script src="assets/js/spine3d.js?v=3"></script>
+  <script src="assets/js/posture-app.js?v=3"></script>
+</body>
+
+</html>
